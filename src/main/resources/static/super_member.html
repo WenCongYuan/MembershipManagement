@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级管理员 - 会员管控</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-red-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆管理系统 - 超级管理员端</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('super_index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('super_merchant.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-store mr-1"></i>商家管理</button>
+            <button onclick="goTo('super_data.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-line mr-1"></i>全局数据</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 会员管控内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">全平台会员列表</h2>
+
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100">
+                    <th class="border px-4 py-2">ID</th>
+                    <th class="border px-4 py-2">姓名</th>
+                    <th class="border px-4 py-2">手机号</th>
+                    <th class="border px-4 py-2">余额（元）</th>
+                    <th class="border px-4 py-2">会员等级</th>
+                    <th class="border px-4 py-2">状态</th>
+                    <th class="border px-4 py-2">操作</th>
+                </tr>
+                </thead>
+                <tbody id="memberTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 修改会员弹窗 -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+            <h3 class="text-xl font-semibold mb-4">修改会员信息</h3>
+            <input type="hidden" id="editMemberId">
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">会员等级</label>
+                <select id="editLevel" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="普通会员">普通会员</option>
+                    <option value="银卡会员">银卡会员</option>
+                    <option value="金卡会员">金卡会员</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">余额（元）</label>
+                <input type="number" id="editBalance" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" min="0">
+            </div>
+            <div class="flex justify-end gap-4">
+                <button onclick="closeModal()" class="border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-100 transition">取消</button>
+                <button onclick="saveMember()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">确认修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+
+    // 页面加载时查询会员列表
+    window.onload = async () => {
+        if (!localStorage.getItem('superAdmin')) {
+            alert('登录态失效，请重新登录');
+            window.location.href = 'super_login.html';
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:8080/superAdmin/member/list', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            console.log("会员列表接口返回：", data);
+            if (data.code === 200) {
+                renderMemberList(data.data || []);
+            } else {
+                alert(data.msg || '加载会员列表失败');
+            }
+        } catch (error) {
+            alert('网络异常，加载会员列表失败');
+            console.error(error);
+        }
+    };
+
+    // 渲染会员列表
+    function renderMemberList(list) {
+        const tbody = document.getElementById('memberTable');
+        tbody.innerHTML = '';
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-4 text-center">暂无普通会员</td></tr>';
+            return;
+        }
+        list.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b';
+            tr.innerHTML = `
+            <td class="px-6 py-4">${item.id}</td>
+            <td class="px-6 py-4">${item.username}</td>
+            <td class="px-6 py-4">${item.phone || '-'}</td>
+            <!-- 会员余额：从memberInfo取，无则显示0 -->
+            <td class="px-6 py-4">${item.memberInfo?.balance || 0}</td>
+            <!-- 会员等级：从memberInfo取，无则显示普通会员 -->
+            <td class="px-6 py-4">${item.memberInfo?.memberLevel || '普通会员'}</td>
+            <!-- 正确显示状态：正常/冻结 -->
+            <td class="px-6 py-4">${item.status === 1 ? '正常' : '冻结'}</td>
+            <td class="px-6 py-4">
+                <button onclick="freezeMember(${item.id}, ${item.status === 1 ? 0 : 1})"
+                        class="px-3 py-1 rounded ${item.status === 1 ? 'bg-red-600' : 'bg-green-600'} text-white mr-2">
+                    ${item.status === 1 ? '冻结' : '解冻'}
+                </button>
+                <button onclick="openEditModal(${item.id}, '${item.memberInfo?.memberLevel || '普通会员'}', ${item.memberInfo?.balance || 0})"
+                        class="px-3 py-1 rounded bg-blue-600 text-white">
+                    修改信息
+                </button>
+            </td>
+        `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 冻结/解冻会员
+    async function freezeMember(id, status) {
+        if (!confirm(`确认${status === 1 ? '解冻' : '冻结'}该会员吗？`)) {
+            return;
+        }
+        try {
+            // 修复：参数名改为 id，接口路径改为 /freeze
+            const params = new URLSearchParams();
+            params.append('id', id);
+            params.append('status', status);
+            const res = await fetch('http://127.0.0.1:8080/superAdmin/member/freeze', {
+                method: 'POST',
+                credentials: 'include',
+                body: params
+            });
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                loadMembers();
+            }
+        } catch (error) {
+            alert('操作失败');
+            console.error(error)
+        }
+    }
+
+    // 补充缺失的 loadMembers 函数
+    function loadMembers() {
+        window.onload();
+    }
+    // 打开修改会员弹窗
+    function openEditModal(memberId, level, balance) {
+        document.getElementById('editMemberId').value = memberId;
+        document.getElementById('editLevel').value = level;
+        document.getElementById('editBalance').value = balance;
+        document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    // 关闭修改弹窗
+    function closeModal() {
+        document.getElementById('editModal').classList.add('hidden');
+    }
+
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/superAdmin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'super_login.html';
+    }
+
+    // 保存会员修改
+    async function saveMember() {
+        const memberId = document.getElementById('editMemberId').value;
+        const level = document.getElementById('editLevel').value;
+        const balance = Number(document.getElementById('editBalance').value);
+
+        if (balance < 0) {
+            alert('余额不能为负数！');
+            return;
+        }
+
+        try {
+            const res = await fetch('http://127.0.0.1:8080/superAdmin/member/updateMember', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: memberId,
+                    memberInfo: { // 封装会员扩展信息
+                        memberLevel: level,
+                        balance: balance
+                    }
+                }),
+                credentials: 'include'
+            });
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                closeModal();
+                loadMembers();
+            }
+        } catch (error) {
+            alert('修改失败');
+            console.error(error);
+        }
+    }
+</script>
+</body>
+</html>

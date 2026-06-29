@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游泳馆管理系统 - 课程管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 复用管理员导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员管理系统</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管理</button>
+            <button onclick="goTo('reservation_manage.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-calendar-times mr-1"></i>预约管理</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 课程管理内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6 flex items-center">
+        <i class="fa-solid fa-water text-blue-600 mr-2"></i>游泳课程管理
+    </h2>
+
+    <!-- 新增/编辑课程表单 -->
+    <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <h3 class="text-xl font-semibold mb-4" id="formTitle">新增课程</h3>
+        <input type="hidden" id="courseId"> <!-- 编辑时存储课程ID -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div>
+                <label class="block text-gray-700 mb-2">课程名称</label>
+                <input type="text" id="courseName" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="如：成人进阶游泳课">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">教练姓名</label>
+                <input type="text" id="coachName" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="如：张教练">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">上课时间</label>
+                <input type="text" id="courseTime" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="如：每周一/三 19:00-20:30">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">课程价格（元）</label>
+                <input type="number" step="0.01" min="0.01" id="coursePrice" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">最大人数</label>
+                <input type="number" min="1" id="maxNum" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="如：10">
+            </div>
+            <div class="flex items-end">
+                <button onclick="saveCourse()" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition w-full">
+                    <i class="fa-solid fa-save mr-1"></i><span id="saveBtnText">新增课程</span>
+                </button>
+            </div>
+        </div>
+        <button onclick="resetForm()" class="text-blue-600 hover:text-blue-800 transition">
+            <i class="fa-solid fa-refresh mr-1"></i>重置表单
+        </button>
+    </div>
+
+    <!-- 课程列表 -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-xl font-semibold mb-4">课程列表</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100 text-left">
+                    <th class="border border-gray-300 px-4 py-2">课程ID</th>
+                    <th class="border border-gray-300 px-4 py-2">课程名称</th>
+                    <th class="border border-gray-300 px-4 py-2">教练姓名</th>
+                    <th class="border border-gray-300 px-4 py-2">上课时间</th>
+                    <th class="border border-gray-300 px-4 py-2">价格（元）</th>
+                    <th class="border border-gray-300 px-4 py-2">最大人数</th>
+                    <th class="border border-gray-300 px-4 py-2">剩余名额</th>
+                    <th class="border border-gray-300 px-4 py-2">操作</th>
+                </tr>
+                </thead>
+                <tbody id="courseTable">
+                <tr>
+                    <td colspan="8" class="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                        <i class="fa-solid fa-spinner fa-spin mr-2"></i>加载中...
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载：先校验登录态，再加载课程列表
+    window.onload = async () => {
+        try {
+            // 校验管理员登录态（复用现有逻辑）
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/currentUser', {
+                method: 'GET',
+                credentials: 'include',
+                signal: AbortSignal.timeout(3000)
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                alert('请先以管理员身份登录！');
+                window.location.href = 'login.html';
+                return;
+            }
+            // 加载课程列表
+            loadCourseList();
+        } catch (error) {
+            alert('网络异常，请检查后端服务！');
+            console.error(error);
+        }
+    };
+
+    // 页面跳转（复用现有逻辑）
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录（复用现有逻辑）
+    async function logout() {
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/logout', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                alert('退出成功！');
+                window.location.href = 'login.html';
+            }
+        } catch (error) {
+            alert('退出失败，请重试');
+        }
+    }
+
+    // 加载课程列表（调用管理员课程查询接口）
+    async function loadCourseList() {
+        const tbody = document.getElementById('courseTable');
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchant/course/list', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+
+            if (data.code === 200 && data.data && data.data.length > 0) {
+                tbody.innerHTML = '';
+                data.data.forEach(course => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition';
+                    tr.innerHTML = `
+                        <td class="border border-gray-300 px-4 py-2">${course.id || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.courseName || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.coachName || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.time || '-'}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.price || 0}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.maxNum || 0}</td>
+                        <td class="border border-gray-300 px-4 py-2">${course.remainNum || 0}</td>
+                        <td class="border border-gray-300 px-4 py-2">
+                            <button onclick="editCourse(${course.id})" class="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700 mr-2">编辑</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } else {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" class="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                            <i class="fa-solid fa-book-open mr-2"></i>暂无课程数据
+                        </td>
+                    </tr>
+                `;
+            }
+        } catch (e) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="border border-gray-300 px-4 py-8 text-center text-red-500">
+                        <i class="fa-solid fa-exclamation-circle mr-2"></i>加载失败：${e.message}
+                    </td>
+                </tr>
+            `;
+            console.error("加载课程列表失败：", e);
+        }
+    }
+
+    // 保存课程
+    async function saveCourse() {
+        const courseId = document.getElementById('courseId').value;
+        const courseName = document.getElementById('courseName').value.trim();
+        const coachName = document.getElementById('coachName').value.trim();
+        const courseTime = document.getElementById('courseTime').value.trim();
+        const coursePrice = document.getElementById('coursePrice').value.trim();
+        const maxNum = document.getElementById('maxNum').value.trim();
+
+        // 基础校验
+        if (!courseName || !coachName || !courseTime || !coursePrice || !maxNum) {
+            alert('所有字段不能为空！');
+            return;
+        }
+        if (Number(coursePrice) <= 0) {
+            alert('课程价格必须大于0！');
+            return;
+        }
+        if (Number(maxNum) <= 0) {
+            alert('最大人数必须大于0！');
+            return;
+        }
+
+        // 构造课程对象
+        const course = {
+            courseName: courseName,
+            coachName: coachName,
+            time: courseTime,
+            price: java.math.BigDecimal.valueOf(Number(coursePrice)), // 适配BigDecimal
+            maxNum: Number(maxNum)
+        };
+        // 编辑时补充ID
+        if (courseId) {
+            course.id = Number(courseId);
+        }
+
+        try {
+            // 区分新增/编辑接口
+            let url = courseId ? 'http://127.0.0.1:8080/merchant/course/update' : 'http://127.0.0.1:8080/merchant/course/create';
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(course),
+                credentials: 'include'
+            });
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                resetForm(); // 重置表单
+                loadCourseList(); // 刷新列表
+            }
+        } catch (e) {
+            alert(`保存失败：${e.message}`);
+            console.error("保存课程失败：", e);
+        }
+    }
+
+    // 编辑课程（回显数据到表单）
+    async function editCourse(courseId) {
+        try {
+            const res = await fetch(`http://127.0.0.1:8080/merchant/course/${courseId}`, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200 && data.data) {
+                const course = data.data;
+                // 回显数据
+                document.getElementById('courseId').value = course.id;
+                document.getElementById('courseName').value = course.courseName;
+                document.getElementById('coachName').value = course.coachName;
+                document.getElementById('courseTime').value = course.time;
+                document.getElementById('coursePrice').value = course.price;
+                document.getElementById('maxNum').value = course.maxNum;
+                // 修改表单标题和按钮文字
+                document.getElementById('formTitle').innerText = '编辑课程';
+                document.getElementById('saveBtnText').innerText = '保存修改';
+                // 滚动到表单顶部
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+                alert(data.msg);
+            }
+        } catch (e) {
+            alert(`查询课程详情失败：${e.message}`);
+        }
+    }
+
+    // 重置表单（恢复新增状态）
+    function resetForm() {
+        document.getElementById('courseId').value = '';
+        document.getElementById('courseName').value = '';
+        document.getElementById('coachName').value = '';
+        document.getElementById('courseTime').value = '';
+        document.getElementById('coursePrice').value = '';
+        document.getElementById('maxNum').value = '';
+        document.getElementById('formTitle').innerText = '新增课程';
+        document.getElementById('saveBtnText').innerText = '新增课程';
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>课程浏览</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50">
+<nav class="bg-blue-600 text-white py-4">
+    <div class="max-w-7xl mx-auto px-6 flex justify-between items-center">
+        <h1 class="text-2xl font-bold">游泳馆会员中心</h1>
+        <div class="space-x-4">
+            <a href="/user/index.html" class="hover:text-blue-200"><i class="fa-solid fa-home mr-1"></i>首页</a>
+            <a href="/user/info.html" class="hover:text-blue-200"><i class="fa-solid fa-user mr-1"></i>个人中心</a>
+            <a href="/user/card.html" class="hover:text-blue-200"><i class="fa-solid fa-credit-card mr-1"></i>会员卡</a>
+            <a href="/user/login.html" class="hover:text-blue-200"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</a>
+        </div>
+    </div>
+</nav>
+
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <!--我的预约课程模块 -->
+    <h2 class="text-2xl font-bold mb-6">我的预约课程</h2>
+    <div class="grid grid-cols-3 gap-6 mb-10" id="myReserveList">
+        <div class="col-span-3 text-center text-gray-500">加载中...</div>
+    </div>
+
+    <!-- 可预约课程模块 -->
+    <h2 class="text-2xl font-bold mb-6">可预约课程</h2>
+    <div class="grid grid-cols-3 gap-6" id="courseList">
+        <div class="col-span-3 text-center text-gray-500">加载中...</div>
+    </div>
+</div>
+
+<script>
+    let hasValidMemberCard = false; // 标记是否有有效会员卡
+    let userPhone = "";     // 全局手机号变量
+
+    // 页面加载后执行（先查会员卡状态，再加载课程）
+    window.onload = async function() {
+        // 先从localStorage读取手机号
+        const savedPhone = localStorage.getItem('userPhone');
+        if (savedPhone) {
+            userPhone = savedPhone;
+        }
+        await checkMemberCardStatus(); // 查会员卡状态（带手机号）
+        await loadMyReserveList();     // 加载我的预约
+        await loadCourseList();        // 加载可预约课程
+
+    };
+
+
+    // 查询会员卡状态
+    async function checkMemberCardStatus() {
+        try {
+            let url = 'http://127.0.0.1:8080/user/course/checkMemberCard';
+            if (userPhone) {
+                url += '?phone=' + encodeURIComponent(userPhone);
+            }
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                hasValidMemberCard = data.data;
+            } else if (data.msg.includes("登录态失效") && !userPhone) {
+                // 登录态失效且无手机号，提示跳转登录
+                alert("登录态失效，请先登录！");
+                window.location.href = '/user/login.html';
+            }
+        } catch (e) {
+            console.error("查询会员卡状态失败：", e);
+            hasValidMemberCard = false;
+        }
+    }
+
+    // 加载可预约课程
+    async function loadMyReserveList() {
+        const myReserveEl = document.getElementById('myReserveList');
+        try {
+            let url = 'http://127.0.0.1:8080/user/course/myReserve';
+            if (userPhone) {
+                url += '?phone=' + encodeURIComponent(userPhone);
+            }
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'include'
+            });
+
+            if (!res.ok) {
+                throw new Error(`请求失败：${res.status}`);
+            }
+
+            const data = await res.json();
+            if (data.code === 200 && data.data && data.data.length > 0) {
+                myReserveEl.innerHTML = '';
+                data.data.forEach(course => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-lg shadow p-6 hover:shadow-lg transition border-l-4 border-green-500';
+                    card.innerHTML = `
+                        <h3 class="text-xl font-semibold mb-2">${course.courseName}</h3>
+                        <p class="text-gray-600 mb-1"><i class="fa-solid fa-clock mr-1"></i>${course.time}</p>
+                        <p class="text-gray-600 mb-2"><i class="fa-solid fa-user-tie mr-1"></i>${course.coachName}</p>
+                        <p class="text-green-600 font-medium mb-4"><i class="fa-solid fa-yen-sign mr-1"></i>${course.price}元/节</p>
+                        <p class="text-gray-500 text-sm mb-3">
+                            <i class="fa-solid fa-check-circle text-green-500 mr-1"></i>已预约
+                        </p>
+                        <!--取消预约按钮 -->
+                        <button onclick="cancelReserve(${course.id})"
+                                class="w-full py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white transition">
+                            取消预约
+                        </button>
+                    `;
+                    myReserveEl.appendChild(card);
+                });
+            } else {
+                myReserveEl.innerHTML = '<div class="col-span-3 text-center text-gray-500">暂无已预约课程</div>';
+            }
+        } catch (e) {
+            myReserveEl.innerHTML = `<div class="col-span-3 text-center text-red-500">加载我的预约失败：${e.message}</div>`;
+            console.error("加载我的预约异常：", e);
+        }
+    }
+
+    async function loadCourseList() {
+        const courseListEl = document.getElementById('courseList');
+        try {
+            const res = await fetch('http://127.0.0.1:8080/user/course/list', {
+                method: 'GET',
+                credentials: 'include'
+            });
+
+            if (!res.ok) {
+                throw new Error(`请求失败：${res.status}`);
+            }
+
+            const data = await res.json();
+            if (data.code === 200 && data.data && data.data.length > 0) {
+                courseListEl.innerHTML = '';
+                data.data.forEach(course => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-lg shadow p-6 hover:shadow-lg transition';
+                    card.innerHTML = `
+                        <h3 class="text-xl font-semibold mb-2">${course.courseName}</h3>
+                        <p class="text-gray-600 mb-1"><i class="fa-solid fa-clock mr-1"></i>${course.time}</p>
+                        <p class="text-gray-600 mb-2"><i class="fa-solid fa-user-tie mr-1"></i>${course.coachName}</p>
+                        <p class="text-green-600 font-medium mb-2"><i class="fa-solid fa-yen-sign mr-1"></i>${course.price}元/节</p>
+                        <p class="text-gray-500 mb-4"><i class="fa-solid fa-users mr-1"></i>剩余名额：${course.remainNum}</p>
+                        <button onclick="${hasValidMemberCard ? `reserveCourse(${course.id})` : 'showCardTip()'}"
+                                class="w-full py-2 rounded-lg ${course.remainNum <= 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'} text-white transition">
+                            ${course.remainNum <= 0 ? '名额已满' : '立即预约'}
+                        </button>
+                    `;
+                    courseListEl.appendChild(card);
+                });
+            } else {
+                courseListEl.innerHTML = '<div class="col-span-3 text-center text-gray-500">暂无可预约课程</div>';
+            }
+        } catch (e) {
+            courseListEl.innerHTML = `<div class="col-span-3 text-center text-red-500">加载可预约课程失败：${e.message}</div>`;
+            console.error("加载可预约课程异常：", e);
+        }
+    }
+    // 预约课程
+    async function reserveCourse(courseId) {
+        if (!confirm('确认预约该课程吗？')) return;
+
+        try {
+            const params = new URLSearchParams();
+            params.append('courseId', courseId);
+            // 传递手机号兜底
+            if (userPhone) {
+                params.append('phone', userPhone);
+            }
+
+            const res = await fetch('http://127.0.0.1:8080/user/course/reserve', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params
+            });
+
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                await loadCourseList(); // 刷新可预约课程
+                await loadMyReserveList(); // 刷新我的预约
+            }
+        } catch (e) {
+            alert(`预约失败：${e.message}`);
+        }
+    }
+
+    // 取消预约函数
+    async function cancelReserve(courseId) {
+        if (!confirm('确定要取消该课程的预约吗？取消后名额将恢复')) return;
+
+        try {
+            const params = new URLSearchParams();
+            params.append('courseId', courseId);
+            // 传递手机号兜底
+            if (userPhone) {
+                params.append('phone', userPhone);
+            }
+
+            const res = await fetch('http://127.0.0.1:8080/user/course/cancelReserve', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params
+            });
+
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                await loadCourseList(); // 刷新可预约课程
+                await loadMyReserveList(); // 刷新我的预约
+            }
+        } catch (e) {
+            alert(`取消预约失败：${e.message}`);
+        }
+    }
+
+    // 未开通会员卡提示
+    function showCardTip() {
+        alert('请先开通银卡/金卡会员卡，才能预约课程！\n点击【会员卡】按钮前往开通');
+        window.location.href = '/user/card.html'; // 跳转至会员卡页面
+    }
+</script>
+</body>
+</html>

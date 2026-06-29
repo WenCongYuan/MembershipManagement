@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游泳馆会员系统数据可视化</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员管理系统</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管理</button>
+            <button onclick="goTo('recharge.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-wallet mr-1"></i>充值消费</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 可视化内容：6个维度布局 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">数据可视化分析</h2>
+
+    <!-- 第一行：会员等级分布 + 总充值/消费金额 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">1. 会员等级分布</h3>
+            <div id="levelChart" class="w-full h-full"></div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">2. 总充值/消费金额</h3>
+            <div id="totalAmountChart" class="w-full h-full"></div>
+        </div>
+    </div>
+
+    <!-- 第二行：近7天充值趋势 + 近7天消费趋势 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">3. 近7天充值趋势</h3>
+            <div id="rechargeTrendChart" class="w-full h-full"></div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">4. 近7天消费趋势</h3>
+            <div id="consumeTrendChart" class="w-full h-full"></div>
+        </div>
+    </div>
+
+    <!-- 第三行：会员余额TOP5 + 消费类型分布 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">5. 会员余额TOP5</h3>
+            <div id="balanceTop5Chart" class="w-full h-full"></div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-6 h-80">
+            <h3 class="text-lg font-semibold mb-4">6. 消费类型分布</h3>
+            <div id="consumeTypeChart" class="w-full h-full"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载初始化所有图表
+    window.onload = async () => {
+        await initAllCharts();
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://localhost:8080/merchant/admin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'login.html';
+    }
+
+    // 初始化所有图表（对接后端接口）
+    async function initAllCharts() {
+        try {
+            // 1. 请求后端统计数据
+            const res = await fetch('http://localhost:8080/merchant/visualization/statAll', { credentials: 'include' });
+            const data = await res.json();
+
+            if (data.code !== 200) {
+                throw new Error('接口返回异常');
+            }
+            const statData = data.data;
+
+            // 2. 初始化6个图表
+            initLevelChart(statData.levelData); // 会员等级分布
+            initTotalAmountChart(statData.amountData); // 总充值/消费
+            initRechargeTrendChart(statData.rechargeTrend, statData.trendDates); // 近7天充值趋势
+            initConsumeTrendChart(statData.consumeTrend, statData.trendDates); // 近7天消费趋势
+            initBalanceTop5Chart(statData.balanceTop5); // 余额TOP5
+            initConsumeTypeChart(statData.consumeTypeData); // 消费类型分布
+
+        } catch (error) {
+            // 仅接口真失败时加载模拟数据，打印错误便于排查
+            console.error('数据加载失败原因：', error);
+            alert('数据加载失败：' + error.message + '，显示模拟数据');
+            initMockCharts();
+        }
+    }
+
+    // 1. 会员等级分布（饼图）
+    function initLevelChart(data) {
+        const chart = echarts.init(document.getElementById('levelChart'));
+        chart.setOption({
+            tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
+            series: [{
+                name: '会员等级',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                data: data || [
+                    { value: 15, name: '普通会员' },
+                    { value: 8, name: '银卡会员' },
+                    { value: 3, name: '金卡会员' }
+                ]
+            }]
+        });
+    }
+
+    // 2. 总充值/消费金额（柱状图）
+    function initTotalAmountChart(data) {
+        const chart = echarts.init(document.getElementById('totalAmountChart'));
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: ['总充值', '总消费'] },
+            yAxis: { type: 'value', name: '金额（元）' },
+            series: [{
+                name: '金额',
+                type: 'bar',
+                data: data || [5800, 3200],
+                itemStyle: { color: ['#67C23A', '#F56C6C'] }
+            }]
+        });
+    }
+
+    // 3. 近7天充值趋势（折线图）
+    function initRechargeTrendChart(data, days) {
+        const chart = echarts.init(document.getElementById('rechargeTrendChart'));
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: days || ['3/7', '3/8', '3/9', '3/10', '3/11', '3/12', '3/13'] },
+            yAxis: { type: 'value', name: '充值金额（元）' },
+            series: [{
+                name: '每日充值',
+                type: 'line',
+                smooth: true,
+                data: data || [500, 800, 300, 1200, 600, 900, 1500]
+            }]
+        });
+    }
+
+    // 4. 近7天消费趋势（折线图）
+    function initConsumeTrendChart(data, days) {
+        const chart = echarts.init(document.getElementById('consumeTrendChart'));
+        chart.setOption({
+            tooltip: { trigger: 'axis' },
+            xAxis: { type: 'category', data: days || ['3/7', '3/8', '3/9', '3/10', '3/11', '3/12', '3/13'] },
+            yAxis: { type: 'value', name: '消费金额（元）' },
+            series: [{
+                name: '每日消费',
+                type: 'line',
+                smooth: true,
+                lineStyle: { color: '#F56C6C' },
+                itemStyle: { color: '#F56C6C' },
+                data: data || [300, 500, 200, 800, 400, 600, 400]
+            }]
+        });
+    }
+
+    // 5. 会员余额TOP5（横向柱状图）
+    function initBalanceTop5Chart(data) {
+        const chart = echarts.init(document.getElementById('balanceTop5Chart'));
+        chart.setOption({
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            xAxis: { type: 'value', name: '余额（元）' },
+            yAxis: { type: 'category', data: data?.map(item => item.name) || ['王五', '张三', '李四', '赵六', '钱七'] },
+            series: [{
+                name: '会员余额',
+                type: 'bar',
+                data: data?.map(item => item.balance) || [2220, 2000, 1800, 1500, 1200]
+            }]
+        });
+    }
+
+    // 6. 消费类型分布（饼图）
+    function initConsumeTypeChart(data) {
+        const chart = echarts.init(document.getElementById('consumeTypeChart'));
+        chart.setOption({
+            tooltip: { trigger: 'item', formatter: '{b}: {c}元 ({d}%)' },
+            series: [{
+                name: '消费类型',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                data: data || [
+                    { value: 1500, name: '门票消费' },
+                    { value: 1000, name: '商品购买' },
+                    { value: 700, name: '课程预约' }
+                ]
+            }]
+        });
+    }
+
+    // 模拟数据初始化（接口失败时用）
+    function initMockCharts() {
+        initLevelChart(null);
+        initTotalAmountChart(null);
+        initRechargeTrendChart(null);
+        initConsumeTrendChart(null);
+        initBalanceTop5Chart(null);
+        initConsumeTypeChart(null);
+    }
+</script>
+</body>
+</html>

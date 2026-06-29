@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>会员卡管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50">
+<nav class="bg-blue-600 text-white py-4">
+    <div class="max-w-7xl mx-auto px-6 flex justify-between items-center">
+        <h1 class="text-2xl font-bold">游泳馆会员中心</h1>
+        <div class="space-x-4">
+            <a href="/user/index.html" class="hover:text-blue-200"><i class="fa-solid fa-home mr-1"></i>首页</a>
+            <a href="/user/info.html" class="hover:text-blue-200"><i class="fa-solid fa-user mr-1"></i>个人中心</a>
+            <a href="/user/course.html" class="hover:text-blue-200"><i class="fa-solid fa-water mr-1"></i>课程浏览</a>
+            <a href="javascript:void(0)" onclick="logout()" class="hover:text-blue-200"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</a>
+        </div>
+    </div>
+</nav>
+
+<div class="max-w-2xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-lg shadow p-8">
+        <h2 class="text-2xl font-bold mb-6 text-center">会员卡信息</h2>
+
+        <!-- 会员卡信息展示 -->
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <div class="text-gray-600">会员等级:</div>
+            <div class="font-medium" id="memberLevel">未开通</div>
+            <div class="text-gray-600">当前余额:</div>
+            <div class="font-medium text-green-600" id="balance">0.00元</div>
+            <div class="text-gray-600">累计充值:</div>
+            <div class="font-medium" id="totalRecharge">0.00元</div>
+        </div>
+
+        <!-- 充值模块 -->
+        <h3 class="text-xl font-semibold mb-4">充值金额</h3>
+        <div class="mb-4">
+            <input type="tel" id="phoneInput" placeholder="请输入手机号（登录失效时必填）"
+                   class="w-full p-2 border rounded mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex gap-4 mb-6">
+            <button onclick="selectAmount(50)" class="flex-1 py-3 border rounded hover:bg-gray-100" id="btn50">50元</button>
+            <button onclick="selectAmount(100)" class="flex-1 py-3 border rounded hover:bg-gray-100 bg-blue-600 text-white" id="btn100">100元</button>
+            <button onclick="selectAmount(200)" class="flex-1 py-3 border rounded hover:bg-gray-100" id="btn200">200元</button>
+        </div>
+        <button onclick="recharge()" class="w-full py-3 bg-green-600 text-white rounded hover:bg-green-700 transition">
+            确认充值
+        </button>
+        <div class="text-red-500 text-center mt-4" id="errorMsg"></div>
+    </div>
+</div>
+
+<script>
+    let selectedAmount = 100; // 默认选中100元
+    let userPhone = ""; // 存储用户手机号
+
+    // 定义全局的等级常量（作用域覆盖所有函数）
+    const MemberLevelConstant = {
+        LEVEL_NORMAL: "普通会员",
+        LEVEL_SILVER: "银卡会员",
+        LEVEL_GOLD: "金卡会员"
+    };
+
+    // 页面加载：查询会员卡信息+获取用户手机号（修复：语法错误，补充闭合}）
+    window.onload = async function() {
+        //  优先从localStorage读取登录时存储的手机号
+        const savedPhone = localStorage.getItem('userPhone');
+        if (savedPhone) {
+            document.getElementById('phoneInput').value = savedPhone;
+            userPhone = savedPhone;
+            // 直接加载会员卡信息（无需等getUserPhone）
+            await loadCardInfo();
+        } else {
+            // 兜底：尝试从接口获取手机号
+            await getUserPhone();
+            await loadCardInfo();
+        }
+    };
+
+    async function getUserPhone() {
+        try {
+            const phone = document.getElementById('phoneInput').value.trim();
+            let url = 'http://127.0.0.1:8080/user/getUserPhone';
+            if (phone) {
+                url += '?phone=' + encodeURIComponent(phone); // 传递手机号兜底
+            }
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                userPhone = data.data;
+                document.getElementById('phoneInput').value = userPhone;
+                // 获取到手机号后存入localStorage
+                localStorage.setItem('userPhone', userPhone);
+            }
+        } catch (e) {
+            console.log("自动填充手机号失败，请手动输入");
+        }
+    }
+
+    // 加载会员卡信息
+    async function loadCardInfo() {
+        try {
+            const phone = document.getElementById('phoneInput').value.trim();
+            let url = 'http://127.0.0.1:8080/user/cardInfo';
+            if (phone) {
+                url += '?phone=' + encodeURIComponent(phone); // 传递手机号兜底
+            }
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200 && data.data) {
+                const level = data.data.memberLevel;
+                document.getElementById('memberLevel').innerText = level;
+                document.getElementById('balance').innerText = data.data.balance + "元";
+                document.getElementById('totalRecharge').innerText = data.data.totalRecharge + "元";
+
+                // 等级样式
+                if (level === MemberLevelConstant.LEVEL_SILVER) {
+                    document.getElementById('memberLevel').className = "font-medium text-blue-600";
+                } else if (level === MemberLevelConstant.LEVEL_GOLD) {
+                    document.getElementById('memberLevel').className = "font-medium text-yellow-600";
+                } else {
+                    document.getElementById('memberLevel').className = "font-medium text-gray-600";
+                }
+                document.getElementById('errorMsg').innerText = "";
+            } else {
+                // 区分“登录态失效”和“未开通会员卡”
+                if (data.msg?.includes("登录态失效")) {
+                    document.getElementById('errorMsg').innerText = data.msg;
+                    document.getElementById('memberLevel').innerText = "登录态失效";
+                } else {
+                    document.getElementById('memberLevel').innerText = "未开通";
+                    document.getElementById('errorMsg').innerText = data.msg || "未开通会员卡";
+                }
+            }
+        } catch (e) {
+            document.getElementById('errorMsg').innerText = "网络异常，请检查后端服务";
+            console.error("加载会员卡信息失败：", e);
+        }
+    }
+
+    // 选择充值金额
+    function selectAmount(amount) {
+        selectedAmount = amount;
+        // 重置按钮样式
+        document.getElementById('btn50').className = "flex-1 py-3 border rounded hover:bg-gray-100";
+        document.getElementById('btn100').className = "flex-1 py-3 border rounded hover:bg-gray-100";
+        document.getElementById('btn200').className = "flex-1 py-3 border rounded hover:bg-gray-100";
+        // 选中按钮样式
+        document.getElementById('btn' + amount).className = "flex-1 py-3 border rounded bg-blue-600 text-white";
+    }
+
+    // 充值提交
+    async function recharge() {
+        const phone = document.getElementById('phoneInput').value.trim();
+        if (!phone) {
+            document.getElementById('errorMsg').innerText = "请输入手机号";
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append('amount', selectedAmount);
+            params.append('phone', phone);
+
+            const res = await fetch('http://127.0.0.1:8080/user/recharge', {
+                method: 'POST',
+                credentials: 'include', // 关键：传递Cookie
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params
+            });
+
+            const data = await res.json();
+            if (data.code === 200) {
+                alert(data.msg);
+                // 充值成功后存储手机号到localStorage
+                localStorage.setItem('userPhone', phone);
+                loadCardInfo(); // 刷新会员卡信息
+                document.getElementById('errorMsg').innerText = "";
+            } else {
+                document.getElementById('errorMsg').innerText = data.msg;
+            }
+        } catch (e) {
+            document.getElementById('errorMsg').innerText = "充值失败：网络异常，请检查后端服务";
+            console.error("充值请求失败：", e);
+        }
+    }
+
+    // 退出登录逻辑，清除缓存
+    function logout() {
+        localStorage.removeItem('userPhone');
+        document.cookie = "userToken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+        alert('退出成功！');
+        window.location.href = 'login.html';
+    }
+</script>
+</body>
+</html>

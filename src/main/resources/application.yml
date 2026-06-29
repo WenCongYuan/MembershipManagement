@@ -1,0 +1,27 @@
+server:
+  port: 8080
+
+spring:
+  # ?????
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/swim_pool_system?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456 # MySQL??
+  # ?????
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+# MyBatis-Plus??
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true # ??????
+  global-config:
+    db-config:
+      id-type: auto # ????
+      logic-delete-field: deleted  # 逻辑删除字段名
+      logic-delete-value: 1       # 已删除值
+      logic-not-delete-value: 0   # 未删除值
+
+

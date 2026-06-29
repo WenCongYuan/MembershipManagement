@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级管理员 - 个人中心</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 红色导航栏 -->
+<nav class="bg-red-600 text-white py-4 px-6 shadow-md">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆管理系统 - 个人中心</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('super_index.html')" class="hover:bg-red-700 px-3 py-1 rounded transition">
+                <i class="fa-solid fa-home mr-1"></i>首页
+            </button>
+            <button onclick="logout()" class="hover:bg-red-700 px-3 py-1 rounded transition">
+                <i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- 个人信息卡片 -->
+<div class="max-w-7xl mx-auto px-6 py-10">
+    <div class="bg-white rounded-lg shadow-lg p-8 w-full max-w-md mx-auto">
+        <h2 class="text-2xl font-bold mb-6 text-gray-800">个人信息</h2>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 mb-2 font-medium">用户名</label>
+            <input type="text" id="username" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="加载中...">
+        </div>
+
+        <div class="mb-4">
+            <label class="block text-gray-700 mb-2 font-medium">手机号</label>
+            <input type="text" id="phone" class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-red-500" readonly placeholder="加载中...">
+        </div>
+
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2 font-medium">角色</label>
+            <input type="text" value="超级管理员" class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50" readonly>
+        </div>
+
+        <button onclick="updateInfo()" class="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 transition font-medium">
+            保存修改
+        </button>
+        <!-- 修改密码按钮 -->
+        <button onclick="openPwdModal()" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium mt-4">
+            修改密码
+        </button>
+        <p id="tip" class="text-red-500 text-center mt-4 hidden"></p>
+    </div>
+</div>
+
+<!-- 修改密码弹窗 -->
+<div id="pwdModal" class="fixed inset-0 bg-black/50 flex items-center justify-center hidden z-50">
+    <div class="bg-white rounded-lg shadow-lg p-8 w-full max-w-md mx-4">
+        <h3 class="text-xl font-semibold mb-6 text-gray-800">修改密码</h3>
+        <div class="mb-4">
+            <label class="block text-gray-700 mb-2 font-medium">旧密码</label>
+            <input type="password" id="oldPwd" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入旧密码">
+        </div>
+        <div class="mb-4">
+            <label class="block text-gray-700 mb-2 font-medium">新密码</label>
+            <input type="password" id="newPwd" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="请输入新密码（至少6位）">
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2 font-medium">确认新密码</label>
+            <input type="password" id="confirmPwd" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500" placeholder="请再次输入新密码">
+        </div>
+        <p id="pwdTip" class="text-red-500 text-center mb-4 hidden"></p>
+        <div class="flex justify-end gap-4">
+            <button onclick="closePwdModal()" class="border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-100 transition">取消</button>
+            <button onclick="updatePwd()" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition">确认修改</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.onload = async () => {
+        // 校验本地登录态，无则直接跳转
+        const username = localStorage.getItem('superAdmin');
+        if (!username) {
+            alert('登录态失效，请重新登录');
+            window.location.href = 'super_login.html';
+            return;
+        }
+
+        // 本地有缓存：先填充用户名（从localStorage直接拿，不依赖接口）
+        document.getElementById('username').value = username;
+        document.getElementById('username').placeholder = '';
+
+        //请求接口加载手机号，失败仅弹窗，不跳转
+        try {
+            await loadUserProfile();
+        } catch (error) {
+            alert('网络异常，加载个人信息失败');
+            console.error('加载个人信息错误:', error);
+            document.getElementById("phone").value = '无手机号';
+            document.getElementById("phone").placeholder = '';
+        }
+    };
+
+    // 加载个人信息
+    async function loadUserProfile() {
+        const res = await fetch("http://127.0.0.1:8080/superAdmin/getProfile", {
+            method: "GET",
+            credentials: "include"
+        });
+
+        // 先判断接口响应状态，避免错误解析
+        if (!res.ok) throw new Error(`接口异常：${res.status}`);
+        const data = await res.json();
+
+        if (data.code !== 200) throw new Error(data.msg || "加载失败");
+
+        document.getElementById("phone").value = data.data.phone || '无手机号';
+        document.getElementById("phone").placeholder = '';
+
+        // 同步用户名（如果修改了用户名，更新localStorage）
+        if (data.data.username && data.data.username !== localStorage.getItem('superAdmin')) {
+            document.getElementById("username").value = data.data.username;
+            localStorage.setItem('superAdmin', data.data.username);
+        }
+    }
+
+    // 修改用户名
+    async function updateInfo() {
+        const username = document.getElementById("username").value.trim();
+        const tip = document.getElementById("tip");
+        if (!username) {
+            tip.textContent = "用户名不能为空";
+            tip.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append("username", username);
+            const res = await fetch("http://127.0.0.1:8080/superAdmin/updateInfo", {
+                method: "POST",
+                credentials: "include",
+                body: params
+            });
+
+            if (!res.ok) throw new Error(`接口异常：${res.status}`);
+            const data = await res.json();
+
+            if (data.code === 200) {
+                tip.classList.add('hidden');
+                alert("修改成功！");
+                // 更新本地缓存的用户名
+                localStorage.setItem('superAdmin', username);
+            } else {
+                tip.textContent = data.msg;
+                tip.classList.remove('hidden');
+            }
+        } catch (error) {
+            alert("修改失败：" + error.message);
+            console.error("修改用户名错误:", error);
+        }
+    }
+
+    // 打开修改密码弹窗
+    function openPwdModal() {
+        // 清空输入框和提示
+        document.getElementById('oldPwd').value = '';
+        document.getElementById('newPwd').value = '';
+        document.getElementById('confirmPwd').value = '';
+        document.getElementById('pwdTip').classList.add('hidden');
+        // 显示弹窗
+        document.getElementById('pwdModal').classList.remove('hidden');
+    }
+
+    // 关闭修改密码弹窗
+    function closePwdModal() {
+        document.getElementById('pwdModal').classList.add('hidden');
+    }
+
+    // 执行修改密码
+    async function updatePwd() {
+        const oldPwd = document.getElementById('oldPwd').value.trim();
+        const newPwd = document.getElementById('newPwd').value.trim();
+        const confirmPwd = document.getElementById('confirmPwd').value.trim();
+        const tip = document.getElementById('pwdTip');
+
+        // 前端双重校验（和后端校验完全对齐）
+        if (!oldPwd) {
+            tip.textContent = "请输入旧密码";
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (newPwd.length < 6) {
+            tip.textContent = "新密码长度不能少于6位";
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (newPwd !== confirmPwd) {
+            tip.textContent = "两次输入的新密码不一致";
+            tip.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append("oldPwd", oldPwd);
+            params.append("newPwd", newPwd);
+            params.append("confirmPwd", confirmPwd);
+
+            const res = await fetch("http://127.0.0.1:8080/superAdmin/updatePwd", {
+                method: "POST",
+                credentials: "include",
+                body: params
+            });
+
+            if (!res.ok) throw new Error(`接口异常：${res.status}`);
+            const data = await res.json();
+
+            if (data.code === 200) {
+                tip.classList.add('hidden');
+                alert(data.msg);
+                // 清除登录态，跳转到登录页（符合后端提示：请重新登录）
+                localStorage.removeItem('superAdmin');
+                window.location.href = 'super_login.html';
+            } else {
+                tip.textContent = data.msg;
+                tip.classList.remove('hidden');
+            }
+        } catch (error) {
+            alert("修改失败：" + error.message);
+            console.error("修改密码错误:", error);
+        }
+    }
+
+    // 通用跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        try {
+            await fetch("http://127.0.0.1:8080/superAdmin/logout", {
+                method: "GET",
+                credentials: "include"
+            });
+        } catch (e) {}
+
+        localStorage.removeItem('superAdmin');
+        alert("退出成功！");
+        window.location.href = 'super_login.html';
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游泳馆管理系统 - 会员充值</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员管理系统</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管理</button>
+            <button onclick="goTo('visualization.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-pie mr-1"></i>数据可视化</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 充值内容 -->
+<div class="max-w-3xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">会员充值</h2>
+
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2">选择会员</label>
+            <select id="memberId" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">-- 请选择会员 --</option>
+            </select>
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2">充值金额（元）</label>
+            <input type="number" id="amount" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入充值金额" min="1">
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2">充值备注（可选）</label>
+            <input type="text" id="remark" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="如：首次充值、活动充值等">
+        </div>
+        <button onclick="recharge()" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition"><i class="fa-solid fa-money-bill-transfer mr-1"></i>确认充值</button>
+    </div>
+</div>
+
+<script>
+    // 页面加载时加载会员列表
+    window.onload = async () => {
+        await loadMembers();
+        // 从URL获取会员ID，自动选中
+        const urlParams = new URLSearchParams(window.location.search);
+        const memberId = urlParams.get('memberId');
+        if (memberId) {
+            document.getElementById('memberId').value = memberId;
+        }
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录（修复：统一地址+修正路径）
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/merchantAdmin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'login.html';
+    }
+
+    // 加载会员列表（修复：统一地址为127.0.0.1）
+    async function loadMembers() {
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchant/member/list', { credentials: 'include' });
+            const data = await res.json();
+
+            if (data.code === 200 && data.data) {
+                const select = document.getElementById('memberId');
+                data.data.forEach(member => {
+                    const option = document.createElement('option');
+                    option.value = member.id;
+                    option.textContent = `${member.name} - 当前余额：${member.balance}元`;
+                    select.appendChild(option);
+                });
+            }
+        } catch (error) {
+            alert('加载会员列表失败');
+            console.error(error);
+        }
+    }
+
+    // 充值提交（修复：统一地址为127.0.0.1）
+    async function recharge() {
+        const memberId = document.getElementById('memberId').value;
+        const amount = Number(document.getElementById('amount').value);
+        const remark = document.getElementById('remark').value.trim() || '无备注';
+
+        // 校验
+        if (!memberId) {
+            alert('请选择要充值的会员！');
+            return;
+        }
+        if (!amount || amount <= 0) {
+            alert('充值金额必须大于0！');
+            return;
+        }
+
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchant/recharge/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ memberId, amount, remark }),
+                credentials: 'include'
+            });
+            const data = await res.json();
+
+            alert(data.msg);
+            if (data.code === 200) {
+                // 清空金额和备注
+                document.getElementById('amount').value = '';
+                document.getElementById('remark').value = '';
+                // 刷新会员列表（更新余额）
+                loadMembers();
+            }
+        } catch (error) {
+            alert('充值失败，请检查后端服务');
+            console.error(error);
+        }
+    }
+</script>
+</body>
+</html>

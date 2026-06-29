@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>场地预约</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-2xl font-bold mb-6 text-center">游泳馆场地预约</h2>
+
+        <!-- 日期选择 -->
+        <div class="mb-6 text-center">
+            <label class="mr-2 font-medium">选择预约日期：</label>
+            <input type="date" id="reserveDate" class="px-3 py-2 border rounded" min="">
+        </div>
+
+        <!-- 时段列表 -->
+        <div class="mb-8">
+            <h3 class="font-bold mb-4">可预约时段（9:00-21:00，每2小时一场）</h3>
+            <div id="slotList" class="grid grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- 我的预约记录 -->
+        <div>
+            <h3 class="font-bold mb-4">我的预约记录</h3>
+            <div id="myReservation" class="space-y-3"></div>
+        </div>
+
+        <div class="text-center mt-8">
+            <button onclick="goTo('index.html')" class="bg-gray-600 text-white px-6 py-2 rounded">返回首页</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载
+    window.onload = async () => {
+        await checkLogin();
+        // 设置日期最小值为今天
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('reserveDate').min = today;
+        document.getElementById('reserveDate').value = today;
+
+        await loadTimeSlots();
+        await loadMyReservation();
+    };
+
+    // 登录校验
+    async function checkLogin() {
+        if (!localStorage.getItem('userPhone')) {
+            alert('请先登录');
+            window.location.href = 'login.html';
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:8080/user/currentUser', {
+                method: 'GET', credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+            }
+        } catch (e) {
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        }
+    }
+
+    // 加载时段
+    async function loadTimeSlots() {
+        const res = await fetch('http://127.0.0.1:8080/user/venue/slots', {
+            method: 'GET', credentials: 'include'
+        });
+        const data = await res.json();
+        const slots = data.data;
+        const slotListEl = document.getElementById('slotList');
+
+        slotListEl.innerHTML = slots.map(slot => `
+            <div class="border p-4 rounded text-center cursor-pointer hover:bg-teal-50" onclick="bookSlot('${slot}')">
+                <p class="font-bold">${slot}</p>
+                <p class="text-sm text-green-600">可预约</p>
+            </div>
+        `).join('');
+    }
+
+    // 预约时段
+    async function bookSlot(timeSlot) {
+        const reserveDate = document.getElementById('reserveDate').value;
+        if (!reserveDate) {
+            alert('请选择预约日期');
+            return;
+        }
+        if (!confirm(`确认预约 ${reserveDate} ${timeSlot} ？`)) return;
+
+        const params = new URLSearchParams();
+        params.append('reserveDate', reserveDate);
+        params.append('timeSlot', timeSlot);
+
+        const res = await fetch('http://127.0.0.1:8080/user/venue/book', {
+            method: 'POST', credentials: 'include', body: params
+        });
+        const data = await res.json();
+        alert(data.msg);
+        if (data.code === 200) {
+            loadMyReservation();
+        }
+    }
+
+    // 加载我的预约
+    async function loadMyReservation() {
+        const res = await fetch('http://127.0.0.1:8080/user/venue/my', {
+            method: 'GET', credentials: 'include'
+        });
+        const data = await res.json();
+        const myResEl = document.getElementById('myReservation');
+
+        if (data.data.length === 0) {
+            myResEl.innerHTML = '<p class="text-gray-500">暂无预约记录</p>';
+            return;
+        }
+
+        myResEl.innerHTML = data.data.map(item => `
+            <div class="border p-3 rounded flex justify-between items-center">
+                <div>
+                    <p>日期：${item.reserveDate}</p>
+                    <p>时段：${item.timeSlot}</p>
+                    <p>状态：${item.status === 1 ? '<span class="text-green-600">已预约</span>' : '<span class="text-red-600">已取消</span>'}</p>
+                </div>
+                ${item.status === 1 ? `<button onclick="cancelReservation(${item.id})" class="bg-red-500 text-white px-3 py-1 rounded">取消预约</button>` : ''}
+            </div>
+        `).join('');
+    }
+
+    // 取消预约
+    async function cancelReservation(id) {
+        if (!confirm('确认取消该预约？')) return;
+        const res = await fetch(`http://127.0.0.1:8080/user/venue/cancel/${id}`, {
+            method: 'POST', credentials: 'include'
+        });
+        const data = await res.json();
+        alert(data.msg);
+        loadMyReservation();
+    }
+
+    // 跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+</script>
+</body>
+</html>

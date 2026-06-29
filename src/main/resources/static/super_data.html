@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级管理员 - 全局数据</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-red-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆管理系统 - 超级管理员端</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('super_index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('super_merchant.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-store mr-1"></i>商家管理</button>
+            <button onclick="goTo('super_member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管控</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 全局数据内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">全平台数据总览</h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <!-- 总会员数 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <i class="fa-solid fa-users text-4xl text-blue-500 mb-4"></i>
+            <h3 class="text-lg font-semibold mb-2">总会员数</h3>
+            <p class="text-3xl font-bold text-gray-800" id="totalMember">0</p>
+        </div>
+        <!-- 冻结会员数 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <i class="fa-solid fa-user-slash text-4xl text-red-500 mb-4"></i>
+            <h3 class="text-lg font-semibold mb-2">冻结会员数</h3>
+            <p class="text-3xl font-bold text-gray-800" id="freezeMember">0</p>
+        </div>
+        <!-- 商家数量 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <i class="fa-solid fa-store text-4xl text-green-500 mb-4"></i>
+            <h3 class="text-lg font-semibold mb-2">商家数量</h3>
+            <p class="text-3xl font-bold text-gray-800" id="totalMerchant">0</p>
+        </div>
+        <!-- 总充值金额 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <i class="fa-solid fa-sack-dollar text-4xl text-purple-500 mb-4"></i>
+            <h3 class="text-lg font-semibold mb-2">总充值金额（元）</h3>
+            <p class="text-3xl font-bold text-gray-800" id="totalRecharge">0</p>
+        </div>
+        <!-- 总消费金额 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center">
+            <i class="fa-solid fa-cart-shopping text-4xl text-orange-500 mb-4"></i>
+            <h3 class="text-lg font-semibold mb-2">总消费金额（元）</h3>
+            <p class="text-3xl font-bold text-gray-800" id="totalConsume">0</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载时查询全局数据
+    window.onload = async () => {
+        if (!localStorage.getItem('superAdmin')) {
+            alert('登录态失效，请重新登录');
+            window.location.href = 'super_login.html';
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:8080/superAdmin/data/overview', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                // 渲染数据到页面
+                document.getElementById('totalMember').innerText = data.data.totalMember;
+                document.getElementById('freezeMember').innerText = data.data.freezeMember;
+                document.getElementById('totalMerchant').innerText = data.data.totalMerchant;
+                document.getElementById('totalRecharge').innerText = data.data.totalRecharge;
+                document.getElementById('totalConsume').innerText = data.data.totalConsume;
+            } else {
+                alert(data.msg || '加载全局数据失败');
+            }
+        } catch (error) {
+            alert('网络异常，加载全局数据失败');
+            console.error(error);
+        }
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/superAdmin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'super_login.html';
+    }
+</script>
+</body>
+</html>

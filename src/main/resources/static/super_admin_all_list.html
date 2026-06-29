@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级管理员 - 所有管理员列表</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-red-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆管理系统 - 超级管理员端</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('super_index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('super_merchant.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-store mr-1"></i>商家管理</button>
+            <button onclick="goTo('super_member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管控</button>
+            <button onclick="goTo('super_data.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-line mr-1"></i>全局数据</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 所有管理员列表 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">所有管理员列表（系统管理员 + 商家管理员）</h2>
+
+    <div class="bg-white rounded-lg shadow p-6">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100">
+                    <th class="border px-4 py-2">ID</th>
+                    <th class="border px-4 py-2">用户名</th>
+                    <th class="border px-4 py-2">角色</th>
+                    <th class="border px-4 py-2">数据来源</th>
+                </tr>
+                </thead>
+                <tbody id="allAdminTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载时查询所有管理员（合并列表）
+    window.onload = async () => {
+        if (!localStorage.getItem('superAdmin')) {
+            alert('登录态失效，请重新登录');
+            window.location.href = 'super_login.html';
+            return;
+        }
+        try {
+            const res = await fetch('http://127.0.0.1:8080/superAdmin/data/allAdminList', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                renderAllAdminList(data.data);
+            } else {
+                alert(data.msg || '加载管理员列表失败');
+            }
+        } catch (error) {
+            alert('网络异常，加载管理员列表失败');
+            console.error(error);
+        }
+    };
+
+    // 渲染合并后的管理员列表
+    function renderAllAdminList(list) {
+        const tbody = document.getElementById('allAdminTable');
+        tbody.innerHTML = '';
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center">暂无管理员</td></tr>';
+            return;
+        }
+        list.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b';
+            tr.innerHTML = `
+                <td class="px-6 py-4">${item.id}</td>
+                <td class="px-6 py-4">${item.username}</td>
+                <td class="px-6 py-4">${item.roleName}</td>
+                <td class="px-6 py-4">${item.source === 'admin_user' ? '系统管理员表' : '商家用户表'}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/superAdmin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'super_login.html';
+    }
+</script>
+</body>
+</html>

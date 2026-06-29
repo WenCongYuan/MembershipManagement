@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游泳馆管理系统 - 首页</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员管理系统</h1>
+        <div class="flex items-center gap-6">
+            <span id="loginUser" class="hidden">当前登录：</span>
+            <button onclick="goTo('member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管理</button>
+            <button onclick="goTo('recharge.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-wallet mr-1"></i>充值消费</button>
+            <button onclick="goTo('visualization.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-pie mr-1"></i>数据可视化</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 首页内容 -->
+<div class="max-w-7xl mx-auto px-6 py-10">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- 会员管理入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('member.html')">
+            <i class="fa-solid fa-users text-4xl text-blue-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">会员管理</h3>
+            <p class="text-gray-600">新增/查询/编辑会员信息</p>
+        </div>
+        <!-- 充值消费入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('recharge.html')">
+            <i class="fa-solid fa-wallet text-4xl text-green-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">充值消费</h3>
+            <p class="text-gray-600">会员充值/消费/余额管理</p>
+        </div>
+        <!-- 数据可视化入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('visualization.html')">
+            <i class="fa-solid fa-chart-pie text-4xl text-orange-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">数据可视化</h3>
+            <p class="text-gray-600">会员/消费数据统计分析</p>
+        </div>
+        <!-- 预约管理卡片 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('reservation_manage.html')">
+            <i class="fa-solid fa-calendar-times text-4xl text-purple-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">预约管理</h3>
+            <p class="text-gray-600">查看/取消会员预约记录</p>
+        </div>
+        <!-- 课程管理卡片 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('course_manage.html')">
+            <i class="fa-solid fa-chalkboard-teacher text-4xl text-teal-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">课程管理</h3>
+            <p class="text-gray-600">创建/修改游泳课程信息</p>
+        </div>
+        <!-- 商品管理卡片 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('merchant_goods.html')">
+            <i class="fa-solid fa-shopping-bag text-4xl text-pink-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">商品管理</h3>
+            <p class="text-gray-600">商品新增/编辑/删除/列表</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载时获取并显示当前登录用户
+    window.onload = async () => {
+        try {
+            // 调用后端接口获取当前登录用户名
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/currentUser', {
+                method: 'GET',
+                credentials: 'include',
+                signal: AbortSignal.timeout(3000)
+
+            });
+            const data = await res.json();
+            if (data.code === 200 && data.data) {
+                document.getElementById('loginUser').innerText = `当前登录：${data.data}`;
+                document.getElementById('loginUser').classList.remove('hidden');
+            } else {
+                // 仅当明确未登录时跳转，避免网络异常误判
+                alert('登录态失效，请重新登录');
+                window.location.replace('login.html');
+            }
+        } catch (error) {
+            // 网络异常时不强制跳转，提示用户
+            alert('网络异常，请检查后端服务！');
+            console.error(error);
+        }
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/logout', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code === 200) {
+                alert('退出成功！');
+                window.location.href = 'login.html';
+            }
+        } catch (error) {
+            alert('退出失败，请重试');
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>个人中心</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 复用导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员中心</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('card.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-credit-card mr-1"></i>会员卡</button>
+            <button onclick="goTo('course.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-water mr-1"></i>课程浏览</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 个人信息表单 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-lg shadow p-6 w-full max-w-2xl mx-auto">
+        <h2 class="text-2xl font-bold mb-6">个人信息</h2>
+        <div class="mb-4">
+            <label class="block text-gray-700 mb-2">用户名</label>
+            <input type="text" id="username" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 mb-2">手机号</label>
+            <!-- 手机号设为只读，避免用户修改 -->
+            <input type="text" id="phone" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50" readonly>
+        </div>
+        <button onclick="updateInfo()" class="bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition">保存修改</button>
+        <p id="infoTip" class="text-red-500 mt-4 hidden"></p>
+
+        <!-- 密码修改模块 -->
+        <div class="mt-8 pt-8 border-t border-gray-200">
+            <h3 class="text-xl font-bold mb-6">修改密码</h3>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">原密码</label>
+                <input type="password" id="oldPassword" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入原密码">
+            </div>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2">新密码</label>
+                <input type="password" id="newPassword" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入6-20位新密码">
+            </div>
+            <div class="mb-6">
+                <label class="block text-gray-700 mb-2">确认新密码</label>
+                <input type="password" id="confirmPassword" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请再次输入新密码">
+            </div>
+            <button onclick="updatePassword()" class="bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition">修改密码</button>
+            <p id="pwdTip" class="text-red-500 mt-4 hidden"></p>
+        </div>
+    </div>
+
+    <!-- 历史消费记录模块 -->
+    <div class="bg-white rounded-lg shadow p-6 w-full max-w-4xl mx-auto mt-8">
+        <h2 class="text-2xl font-bold mb-6 flex items-center">
+            <i class="fa-solid fa-receipt text-blue-600 mr-2"></i>历史消费记录
+        </h2>
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100 text-left">
+                    <th class="border border-gray-300 px-4 py-2">消费时间</th>
+                    <th class="border border-gray-300 px-4 py-2">消费类型</th>
+                    <th class="border border-gray-300 px-4 py-2">原价(元)</th>
+                    <th class="border border-gray-300 px-4 py-2">优惠金额(元)</th>
+                    <th class="border border-gray-300 px-4 py-2">实付金额(元)</th>
+                    <th class="border border-gray-300 px-4 py-2">操作员</th>
+                </tr>
+                </thead>
+                <tbody id="consumeRecordList">
+                <tr>
+                    <td colspan="6" class="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                        <i class="fa-solid fa-spinner fa-spin mr-2"></i>加载中...
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 加载当前用户信息 + 消费记录
+    window.onload = async () => {
+        // 校验登录态
+        if (!localStorage.getItem('userPhone')) {
+            window.location.href = 'login.html';
+            return;
+        }
+
+        try {
+            // 加载用户基本信息
+            const userRes = await fetch('http://127.0.0.1:8080/user/currentUser', {
+                method: 'GET', credentials: 'include'
+            });
+            const userData = await userRes.json();
+            if (userData.code === 200) {
+                document.getElementById('username').value = userData.data.username;
+                document.getElementById('phone').value = userData.data.phone || '';
+            } else {
+                alert(userData.msg);
+                localStorage.removeItem('userPhone');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // 加载消费记录
+            await loadConsumeRecords();
+        } catch (e) {
+            alert('加载信息失败');
+            console.error(e);
+            localStorage.removeItem('userPhone');
+            window.location.href = 'login.html';
+        }
+    };
+
+    // 加载历史消费记录
+    async function loadConsumeRecords() {
+        const tbody = document.getElementById('consumeRecordList');
+        try {
+            let url = 'http://127.0.0.1:8080/user/consumeRecords';
+            const userPhone = localStorage.getItem('userPhone');
+            if (userPhone) {
+                url += '?phone=' + encodeURIComponent(userPhone);
+            }
+
+            const res = await fetch(url, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+
+            if (data.code === 200) {
+                if (data.data && data.data.length > 0) {
+                    tbody.innerHTML = '';
+                    data.data.forEach(record => {
+                        const consumeTime = record.consumeTime
+                            ? new Date(record.consumeTime).toLocaleString('zh-CN', {
+                                year: 'numeric', month: '2-digit', day: '2-digit',
+                                hour: '2-digit', minute: '2-digit', second: '2-digit'
+                            }) : '-';
+
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-gray-50 transition';
+                        tr.innerHTML = `
+                            <td class="border border-gray-300 px-4 py-2">${consumeTime}</td>
+                            <td class="border border-gray-300 px-4 py-2">${record.consumeType || '-'}</td>
+                            <td class="border border-gray-300 px-4 py-2">${record.originalAmount || 0}</td>
+                            <td class="border border-gray-300 px-4 py-2 text-green-600">${record.discountAmount || 0}</td>
+                            <td class="border border-gray-300 px-4 py-2 font-medium">${record.actualAmount || 0}</td>
+                            <td class="border border-gray-300 px-4 py-2">${record.operator || '-'}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                } else {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="border border-gray-300 px-4 py-8 text-center text-gray-500">
+                                <i class="fa-solid fa-file-invoice mr-2"></i>暂无消费记录
+                            </td>
+                        </tr>
+                    `;
+                }
+            } else {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="border border-gray-300 px-4 py-8 text-center text-red-500">
+                            <i class="fa-solid fa-exclamation-circle mr-2"></i>${data.msg}
+                        </td>
+                    </tr>
+                `;
+            }
+        } catch (e) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="border border-gray-300 px-4 py-8 text-center text-red-500">
+                        <i class="fa-solid fa-exclamation-circle mr-2"></i>加载消费记录失败：${e.message}
+                    </td>
+                </tr>
+            `;
+            console.error("加载消费记录失败：", e);
+        }
+    }
+
+    // 修改个人信息
+    async function updateInfo() {
+        const username = document.getElementById('username').value.trim();
+        const tip = document.getElementById('infoTip');
+
+        if (!username) {
+            tip.textContent = '用户名不能为空';
+            tip.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append('username', username);
+            const res = await fetch('http://127.0.0.1:8080/user/updateInfo', {
+                method: 'POST', credentials: 'include',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params
+            });
+
+            const data = await res.json();
+            if (data.code === 200) {
+                tip.classList.add('hidden');
+                alert('修改成功！');
+            } else {
+                tip.textContent = data.msg;
+                tip.classList.remove('hidden');
+            }
+        } catch (e) {
+            tip.textContent = '修改失败：' + e.message;
+            tip.classList.remove('hidden');
+        }
+    }
+
+    // 修改密码方法
+    async function updatePassword() {
+        const oldPassword = document.getElementById('oldPassword').value.trim();
+        const newPassword = document.getElementById('newPassword').value.trim();
+        const confirmPassword = document.getElementById('confirmPassword').value.trim();
+        const tip = document.getElementById('pwdTip');
+
+        // 前端基础校验
+        if (!oldPassword) {
+            tip.textContent = '原密码不能为空';
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (!newPassword) {
+            tip.textContent = '新密码不能为空';
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (newPassword.length < 6 || newPassword.length > 20) {
+            tip.textContent = '新密码长度必须为6-20位';
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            tip.textContent = '两次输入的新密码不一致';
+            tip.classList.remove('hidden');
+            return;
+        }
+        if (newPassword === oldPassword) {
+            tip.textContent = '新密码不能与原密码相同';
+            tip.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append('oldPassword', oldPassword);
+            params.append('newPassword', newPassword);
+            const res = await fetch('http://127.0.0.1:8080/user/updatePassword', {
+                method: 'POST', credentials: 'include',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                body: params
+            });
+
+            const data = await res.json();
+            if (data.code === 200) {
+                tip.classList.add('hidden');
+                alert('密码修改成功！请重新登录');
+                // 清空密码输入框，退出登录跳转到登录页
+                document.getElementById('oldPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+                await logout();
+            } else {
+                tip.textContent = data.msg;
+                tip.classList.remove('hidden');
+            }
+        } catch (e) {
+            tip.textContent = '修改失败：' + e.message;
+            tip.classList.remove('hidden');
+        }
+    }
+
+    // 通用方法
+    function goTo(url) { window.location.href = url; }
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/user/logout', { method: 'GET', credentials: 'include' });
+        localStorage.removeItem('userPhone');
+        window.location.href = 'login.html';
+    }
+</script>
+</body>
+</html>

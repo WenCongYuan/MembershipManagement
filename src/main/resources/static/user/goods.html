@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>商品购买</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-lg shadow p-6">
+        <h2 class="text-3xl font-bold mb-6 text-center">游泳装备商城</h2>
+        <div id="goodsList" class="grid grid-cols-3 gap-6"></div>
+        <div class="text-center mt-8">
+            <button onclick="goTo('card.html')" class="bg-gray-600 text-white px-6 py-2 rounded">返回会员卡</button>
+            <button onclick="goTo('index.html')" class="bg-gray-600 text-white px-6 py-2 rounded ml-4">返回首页</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.onload = async () => {
+        // 1. 先校验localStorage的userPhone（和card.html完全一致）
+        const userPhone = localStorage.getItem('userPhone');
+        if (!userPhone) {
+            alert('请先登录');
+            window.location.href = 'login.html';
+            return;
+        }
+
+        // 2. 校验后端session登录态
+        try {
+            const res = await fetch('http://127.0.0.1:8080/user/currentUser', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                // 后端校验失败，清登录态，跳登录
+                localStorage.removeItem('userPhone');
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+                return;
+            }
+        } catch (e) {
+            // 网络错误，清登录态，跳登录
+            localStorage.removeItem('userPhone');
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+            return;
+        }
+
+        // 3. 登录校验通过，加载商品列表
+        await loadGoods();
+    };
+
+    // 加载商品列表
+    async function loadGoods() {
+        const goodsListEl = document.getElementById('goodsList');
+        try {
+            // 调用商品列表接口
+            const res = await fetch('http://127.0.0.1:8080/user/goods/list', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                alert('加载商品失败：' + data.msg);
+                return;
+            }
+
+            const goodsList = data.data;
+            // 动态渲染商品卡片
+            goodsListEl.innerHTML = goodsList.map(goods => `
+                <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition">
+                    <i class="fa-solid fa-tshirt text-5xl text-orange-500 mb-4"></i>
+                    <h3 class="text-xl font-bold mb-2">${goods.goodsName}</h3>
+                    <p class="text-2xl text-red-600 font-bold mb-4">¥${goods.price.toFixed(2)}</p>
+                    <button onclick="buyGoods(${goods.id})" class="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg transition">
+                        立即购买
+                    </button>
+                </div>
+            `).join('');
+        } catch (e) {
+            alert('加载商品失败，请稍后重试');
+            console.error(e);
+        }
+    }
+
+    // 购买商品
+    async function buyGoods(goodsId) {
+        if (!confirm('确认购买该商品？将从会员卡余额直接扣款')) {
+            return;
+        }
+
+        try {
+            // 调用购买接口
+            const res = await fetch(`http://127.0.0.1:8080/user/goods/buy/${goodsId}`, {
+                method: 'POST',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            alert(data.msg);
+            if (data.code === 200) {
+                // 购买成功，刷新商品列表
+                await loadGoods();
+            }
+        } catch (e) {
+            alert('购买失败，请稍后重试');
+            console.error(e);
+        }
+    }
+
+    // 页面跳转（和card.html完全一致）
+    function goTo(url) {
+        window.location.href = url;
+    }
+</script>
+</body>
+</html>

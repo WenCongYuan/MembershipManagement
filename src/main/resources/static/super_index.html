@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>超级管理员 - 首页</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-red-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆管理系统 - 超级管理员端</h1>
+        <div class="flex items-center gap-6">
+            <span id="loginUser" class="hidden">当前登录：</span>
+            <button onclick="goTo('super_merchant.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-store mr-1"></i>商家管理</button>
+            <button onclick="goTo('super_member.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-users mr-1"></i>会员管控</button>
+            <button onclick="goTo('super_data.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-line mr-1"></i>全局数据</button>
+            <button onclick="goTo('super_profile.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-user mr-1"></i>个人信息</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 首页内容 -->
+<div class="max-w-7xl mx-auto px-6 py-10">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- 商家管理入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('super_merchant.html')">
+            <i class="fa-solid fa-store text-4xl text-red-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">商家管理</h3>
+            <p class="text-gray-600">查看/禁用/重置所有商家账号</p>
+        </div>
+        <!-- 会员管控入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('super_member.html')">
+            <i class="fa-solid fa-users text-4xl text-orange-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">会员管控</h3>
+            <p class="text-gray-600">查看/冻结/修改所有会员信息</p>
+        </div>
+        <!-- 个人信息入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('super_profile.html')">
+            <i class="fa-solid fa-user text-4xl text-blue-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">个人信息</h3>
+            <p class="text-gray-600">查看/修改个人资料、修改密码</p>
+        </div>
+        <!-- 全局数据入口 -->
+        <div class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition cursor-pointer" onclick="goTo('super_data.html')">
+            <i class="fa-solid fa-chart-line text-4xl text-purple-600 mb-4"></i>
+            <h3 class="text-xl font-semibold mb-2">全局数据</h3>
+            <p class="text-gray-600">查看全平台会员/充值/消费统计</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 登录校验
+    window.onload = async () => {
+        try {
+            // 优先读取本地缓存
+            const username = localStorage.getItem('superAdmin');
+            if (username) {
+                document.getElementById('loginUser').innerText = `当前登录：${username}`;
+                document.getElementById('loginUser').classList.remove('hidden');
+                return;
+            }
+
+            // 无缓存时校验后端登录态
+            const res = await fetch("http://127.0.0.1:8080/superAdmin/currentUser", {
+                credentials: "include"
+            });
+            const data = await res.json();
+
+            if (data.code === 200) {
+                // 同步缓存
+                localStorage.setItem('superAdmin', data.data);
+                document.getElementById('loginUser').innerText = `当前登录：${data.data}`;
+                document.getElementById('loginUser').classList.remove('hidden');
+            } else {
+                alert('登录态失效，请重新登录');
+                window.location.href = 'super_login.html';
+            }
+        } catch (e) {
+            alert('网络异常，请重新登录');
+            window.location.href = 'super_login.html';
+        }
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        try {
+            await fetch('http://127.0.0.1:8080/superAdmin/logout', {
+                method: 'GET',
+                credentials: 'include'
+            });
+        } catch (error) {}
+
+        localStorage.removeItem('superAdmin');
+        alert('退出成功！');
+        window.location.href = 'super_login.html';
+    }
+</script>
+</body>
+</html>

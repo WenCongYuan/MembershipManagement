@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>游泳馆管理系统 - 会员管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">游泳馆会员管理系统</h1>
+        <div class="flex items-center gap-6">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-home mr-1"></i>首页</button>
+            <button onclick="goTo('recharge.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-wallet mr-1"></i>充值消费</button>
+            <button onclick="goTo('visualization.html')" class="hover:text-gray-200 transition"><i class="fa-solid fa-chart-pie mr-1"></i>数据可视化</button>
+            <button onclick="logout()" class="hover:text-gray-200 transition"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 会员管理内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <h2 class="text-2xl font-bold mb-6">会员管理</h2>
+
+    <!-- 新增会员表单 -->
+    <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <h3 class="text-xl font-semibold mb-4">新增会员</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+                <label class="block text-gray-700 mb-2">姓名</label>
+                <input type="text" id="name" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入姓名">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">手机号</label>
+                <input type="text" id="phone" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入手机号">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">初始余额（元）</label>
+                <input type="number" id="balance" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" value="0">
+            </div>
+            <div>
+                <label class="block text-gray-700 mb-2">会员等级</label>
+                <select id="level" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="普通会员">普通会员</option>
+                    <option value="银卡会员">银卡会员</option>
+                    <option value="金卡会员">金卡会员</option>
+                </select>
+            </div>
+        </div>
+        <button onclick="addMember()" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition"><i class="fa-solid fa-plus mr-1"></i>新增会员</button>
+    </div>
+
+
+    <!-- 消费查询模块 -->
+    <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <h3 class="text-xl font-semibold mb-4">会员消费记录查询</h3>
+        <div class="flex items-center gap-4 mb-4">
+            <div class="w-64">
+                <label class="block text-gray-700 mb-2">会员ID</label>
+                <input type="number" id="consumeMemberId" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入会员ID">
+            </div>
+            <button onclick="queryConsumeRecord()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition mt-6"><i class="fa-solid fa-search mr-1"></i>查询消费记录</button>
+        </div>
+        <!-- 消费记录表格 -->
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100">
+                    <th class="border px-4 py-2">记录ID</th>
+                    <th class="border px-4 py-2">会员ID</th>
+                    <th class="border px-4 py-2">消费金额（元）</th>
+                    <th class="border px-4 py-2">消费类型</th>
+                    <th class="border px-4 py-2">消费时间</th>
+                    <th class="border px-4 py-2">操作员</th>
+                    <th class="border px-4 py-2">实付金额（元）</th>
+                </tr>
+                </thead>
+                <tbody id="consumeRecordTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+
+    <!-- 充值查询模块（新增） -->
+    <div class="bg-white rounded-lg shadow p-6 mb-8">
+        <h3 class="text-xl font-semibold mb-4">会员充值记录查询</h3>
+        <div class="flex items-center gap-4 mb-4">
+            <div class="w-64">
+                <label class="block text-gray-700 mb-2">会员ID</label>
+                <input type="number" id="rechargeMemberId" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入会员ID">
+            </div>
+            <button onclick="queryRechargeRecord()" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700 transition mt-6"><i class="fa-solid fa-search mr-1"></i>查询充值记录</button>
+        </div>
+        <!-- 充值记录表格 -->
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100">
+                    <th class="border px-4 py-2">记录ID</th>
+                    <th class="border px-4 py-2">会员ID</th>
+                    <th class="border px-4 py-2">充值金额（元）</th>
+                    <th class="border px-4 py-2">充值时间</th>
+                    <th class="border px-4 py-2">操作员</th>
+                </tr>
+                </thead>
+                <tbody id="rechargeRecordTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+
+    <!-- 会员列表 -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-xl font-semibold mb-4">会员列表</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                <tr class="bg-gray-100">
+                    <th class="border px-4 py-2">ID</th>
+                    <th class="border px-4 py-2">姓名</th>
+                    <th class="border px-4 py-2">手机号</th>
+                    <th class="border px-4 py-2">余额（元）</th>
+                    <th class="border px-4 py-2">会员等级</th>
+                    <th class="border px-4 py-2">操作</th>
+                </tr>
+                </thead>
+                <tbody id="memberTable"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+    // 页面加载时先校验登录态，再加载会员列表
+    window.onload = async () => {
+        try {
+            // 校验登录态
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/currentUser', {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                alert('请先登录！');
+                window.location.href = 'login.html';
+                return;
+            }
+            // 已登录则加载会员列表（强制刷新）
+            loadMembers();
+            // 新增：如果是充值后跳转回来，清空充值ID输入框（可选）
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('refresh')) {
+                document.getElementById('rechargeMemberId').value = '';
+                document.getElementById('consumeMemberId').value = '';
+            }
+        } catch (error) {
+            alert('请先登录！');
+            window.location.href = 'login.html';
+        }
+    };
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/merchantAdmin/logout', { method: 'GET', credentials: 'include' });
+        window.location.href = 'login.html';
+    }
+
+    // 加载会员列表
+    async function loadMembers() {
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchant/member/list', { credentials: 'include' });
+            const data = await res.json();
+
+            if (data.code === 200 && data.data) {
+                renderMemberTable(data.data);
+            } else {
+                document.getElementById('memberTable').innerHTML = '<tr><td colspan="6" class="border px-4 py-2 text-center text-gray-500">暂无会员数据</td></tr>';
+            }
+        } catch (error) {
+            alert('加载会员列表失败，请检查后端服务');
+            console.error(error);
+
+        }
+    }
+
+    // 渲染会员列表
+    function renderMemberTable(list) {
+        const table = document.getElementById('memberTable');
+        if (list.length === 0) {
+            table.innerHTML = '<tr><td colspan="6" class="border px-4 py-2 text-center text-gray-500">暂无会员数据</td></tr>';
+            return;
+        }
+
+        table.innerHTML = list.map(item => `
+                <tr>
+                    <td class="border px-4 py-2">${item.id || '-'}</td>
+                    <td class="border px-4 py-2">${item.name || '-'}</td>
+                    <td class="border px-4 py-2">${item.phone || '-'}</td>
+                    <td class="border px-4 py-2">${item.balance || 0}</td>
+                    <td class="border px-4 py-2">${item.memberLevel  || '普通会员'}</td>
+                    <td class="border px-4 py-2">
+                        <button onclick="goToRecharge(${item.id})" class="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700 mr-2">充值</button>
+                        <button onclick="goToConsume(${item.id})" class="bg-orange-600 text-white px-3 py-1 rounded text-sm hover:bg-orange-700">消费</button>
+                    </td>
+                </tr>
+            `).join('');
+    }
+
+    // 新增会员（传phone字段，适配后端sys_user逻辑）
+    async function addMember() {
+        const name = document.getElementById('name').value.trim();
+        const phone = document.getElementById('phone').value.trim(); // 新增phone字段
+        const balance = Number(document.getElementById('balance').value) || 0;
+        const level = document.getElementById('level').value;
+
+        // 校验
+        if (!name || !phone) {
+            alert('姓名和手机号不能为空！');
+            return;
+        }
+
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchant/member/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // 核心：传phone字段，后端拆分到sys_user
+                body: JSON.stringify({
+                    name,
+                    phone, // 手机号
+                    balance,
+                    memberLevel: level // 匹配数据库member_level字段
+                }),
+                credentials: 'include'
+            });
+            const data = await res.json();
+
+            alert(data.msg);
+            if (data.code === 200) {
+                // 清空表单 + 重新加载列表
+                document.getElementById('name').value = '';
+                document.getElementById('phone').value = '';
+                document.getElementById('balance').value = '0';
+                loadMembers();
+            }
+        } catch (error) {
+            alert('新增会员失败，请检查后端服务');
+            console.error(error);
+        }
+    }
+
+    // 跳转到充值页面（带会员ID）
+    function goToRecharge(memberId) {
+        window.location.href = `recharge.html?memberId=${memberId}`;
+    }
+
+    // 跳转到消费页面（带会员ID）
+    function goToConsume(memberId) {
+        window.location.href = `consume.html?memberId=${memberId}`;
+    }
+
+    // 查询消费记录
+    async function queryConsumeRecord() {
+        const memberId = document.getElementById('consumeMemberId').value.trim();
+        if (!memberId) {
+            alert('请输入会员ID！');
+            return;
+        }
+
+        try {
+            const res = await fetch(`http://127.0.0.1:8080/merchant/consume/list/${memberId}`, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            const data = await res.json();
+
+            if (data.code === 200) {
+                renderConsumeRecordTable(data.data);
+            } else {
+                alert(data.msg);
+                document.getElementById('consumeRecordTable').innerHTML = '<tr><td colspan="7" class="border px-4 py-2 text-center text-gray-500">暂无消费记录</td></tr>';
+            }
+        } catch (error) {
+            alert('查询消费记录失败，请检查后端服务');
+            console.error(error);
+        }
+    }
+
+    // 渲染消费记录表格
+    function renderConsumeRecordTable(list) {
+        const table = document.getElementById('consumeRecordTable');
+        if (!list || list.length === 0) {
+            table.innerHTML = '<tr><td colspan="7" class="border px-4 py-2 text-center text-gray-500">暂无消费记录</td></tr>';
+            return;
+        }
+
+        table.innerHTML = list.map(item => `
+                <tr>
+                    <td class="border px-4 py-2">${item.id || '-'}</td>
+                    <td class="border px-4 py-2">${item.memberId || '-'}</td>
+                    <td class="border px-4 py-2">${item.consumeAmount || 0}</td>
+                    <td class="border px-4 py-2">${item.consumeType || '未知'}</td>
+                    <td class="border px-4 py-2">${item.consumeTime ? formatDate(item.consumeTime) : '-'}</td>
+                    <td class="border px-4 py-2">${item.operator || 'admin'}</td>
+                    <td class="border px-4 py-2">${item.actualAmount || 0}</td>
+                </tr>
+            `).join('');
+    }
+
+    // ========== 新增：渲染充值记录表格（核心修复） ==========
+    function renderRechargeRecordTable(list) {
+        const table = document.getElementById('rechargeRecordTable');
+        if (!list || list.length === 0) {
+            table.innerHTML = '<tr><td colspan="5" class="border px-4 py-2 text-center text-gray-500">暂无充值记录</td></tr>';
+            return;
+        }
+
+        table.innerHTML = list.map(item => `
+            <tr>
+                <td class="border px-4 py-2">${item.id || '-'}</td>
+                <td class="border px-4 py-2">${item.memberId || '-'}</td>
+                <td class="border px-4 py-2">${item.rechargeAmount || 0}</td>
+                <td class="border px-4 py-2">${item.rechargeTime ? formatDate(item.rechargeTime) : '-'}</td>
+                <td class="border px-4 py-2">${item.operator || '管理员'}</td>
+            </tr>
+        `).join('');
+    }
+
+    // 充值记录查询
+    async function queryRechargeRecord() {
+        const memberIdInput = document.getElementById('rechargeMemberId');
+        const memberId = memberIdInput.value.trim();
+
+        // 1. 输入校验
+        if (!memberId) {
+            alert('请输入会员ID！');
+            memberIdInput.focus();
+            return;
+        }
+        if (isNaN(memberId) || Number(memberId) <= 0) {
+            alert('会员ID必须为正整数！');
+            memberIdInput.focus();
+            return;
+        }
+        const memberIdNum = Number(memberId);
+
+        try {
+            console.log(`【充值查询】开始请求，会员ID：${memberIdNum}`);
+            // 2. 发起请求（确认接口路径：http://127.0.0.1:8080/merchant/recharge/list/XXX）
+            const response = await fetch(
+                `http://127.0.0.1:8080/merchant/recharge/list/${memberIdNum}`,
+                {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    }
+                }
+            );
+
+            // 3. 检查响应状态（重点：HTTP状态码非200的情况）
+            if (!response.ok) {
+                throw new Error(`HTTP请求失败，状态码：${response.status}，状态文本：${response.statusText}`);
+            }
+
+            // 4. 解析响应数据
+            const data = await response.json();
+            console.log(`【充值查询】接口返回数据：`, data);
+
+            // 5. 处理业务逻辑
+            const table = document.getElementById('rechargeRecordTable');
+            if (data.code === 200) {
+                if (data.data && data.data.length > 0) {
+                    renderRechargeRecordTable(data.data); // 调用新增的渲染函数
+                } else {
+                    table.innerHTML = '<tr><td colspan="5" class="border px-4 py-2 text-center text-gray-500">暂无充值记录</td></tr>';
+                    alert('该会员暂无充值记录');
+                }
+            } else {
+                alert(`查询失败：${data.msg || '未知错误'}`);
+                table.innerHTML = '<tr><td colspan="5" class="border px-4 py-2 text-center text-gray-500">暂无充值记录</td></tr>';
+            }
+
+        } catch (error) {
+            // 6. 暴露所有错误细节（关键：定位问题）
+            console.error(`【充值查询】异常：`, error);
+            alert(`查询充值记录失败：${error.message || '请检查后端服务是否启动，或接口路径是否正确'}`);
+            // 清空表格
+            document.getElementById('rechargeRecordTable').innerHTML = '<tr><td colspan="5" class="border px-4 py-2 text-center text-gray-500">查询失败</td></tr>';
+        }
+    }
+
+    // ========== 优化：日期格式化工具函数（增加空值容错） ==========
+    function formatDate(dateStr) {
+        if (!dateStr) return '-'; // 空值直接返回横线，避免报错
+        try {
+            const date = new Date(dateStr);
+            return `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')} ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}:${date.getSeconds().toString().padStart(2, '0')}`;
+        } catch (e) {
+            return dateStr; // 解析失败返回原字符串
+        }
+    }
+</script>
+</body>
+</html>

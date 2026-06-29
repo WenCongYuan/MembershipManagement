@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>会员中心-首页</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 首页内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="bg-white rounded-lg shadow p-6 text-center">
+        <h2 class="text-3xl font-bold mb-4">欢迎使用游泳馆会员服务</h2>
+        <p class="text-gray-600 mb-6">点击上方导航栏或下方卡片，管理您的会员卡、查看课程或修改个人信息</p>
+        <div class="grid grid-cols-4 gap-4 mt-8">
+            <!-- 个人中心卡片 -->
+            <div onclick="goTo('info.html')" class="bg-blue-50 p-4 rounded-lg cursor-pointer hover:bg-blue-100 transition">
+                <i class="fa-solid fa-user text-4xl text-blue-600 mb-2"></i>
+                <p class="font-medium">个人中心</p>
+                <p class="text-sm text-gray-500">修改姓名/手机号</p>
+            </div>
+            <!-- 会员卡充值卡片 -->
+            <div onclick="goTo('card.html')" class="bg-green-50 p-4 rounded-lg cursor-pointer hover:bg-green-100 transition">
+                <i class="fa-solid fa-credit-card text-4xl text-green-600 mb-2"></i>
+                <p class="font-medium">会员卡充值</p>
+                <p class="text-sm text-gray-500">50/100/200元固定充值</p>
+            </div>
+            <!-- 课程浏览卡片 -->
+            <div onclick="goTo('course.html')" class="bg-purple-50 p-4 rounded-lg cursor-pointer hover:bg-purple-100 transition">
+                <i class="fa-solid fa-water text-4xl text-purple-600 mb-2"></i>
+                <p class="font-medium">课程浏览</p>
+                <p class="text-sm text-gray-500">查看可预约课程</p>
+            </div>
+            <!-- 商品购买卡片 -->
+            <div onclick="goTo('goods.html')" class="bg-orange-50 p-4 rounded-lg cursor-pointer hover:bg-orange-100 transition">
+                <i class="fa-solid fa-shopping-bag text-4xl text-orange-600 mb-2"></i>
+                <p class="font-medium">商品购买</p>
+                <p class="text-sm text-gray-500">游泳装备/周边购买</p>
+            </div>
+            <!-- 场地预约卡片 -->
+            <div onclick="goTo('venue_reservation.html')" class="bg-teal-50 p-4 rounded-lg cursor-pointer hover:bg-teal-100 transition">
+                <i class="fa-solid fa-swimming-pool text-4xl text-teal-600 mb-2"></i>
+                <p class="font-medium">场地预约</p>
+                <p class="text-sm text-gray-500">在线预约/取消场地</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面加载校验登录态（完全复用你现有逻辑）
+    window.onload = async () => {
+        if (!localStorage.getItem('userPhone')) {
+            alert('请先登录');
+            window.location.href = 'login.html';
+            return;
+        }
+        // 校验Cookie登录态
+        try {
+            const res = await fetch('http://127.0.0.1:8080/user/currentUser', {
+                method: 'GET', credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+            }
+        } catch (e) {
+            localStorage.removeItem('user');
+            window.location.href = 'login.html';
+        }
+    };
+
+    // 复用页面跳转逻辑
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/user/logout', { method: 'GET', credentials: 'include' });
+        localStorage.removeItem('user');
+        window.location.href = 'login.html';
+    }
+</script>
+</body>
+</html>

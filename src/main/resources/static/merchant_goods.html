@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>商品管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- 导航栏 -->
+<nav class="bg-blue-600 text-white py-4 px-6">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">商品管理</h1>
+        <div class="flex gap-4">
+            <button onclick="goTo('index.html')" class="hover:text-gray-200"><i class="fa-solid fa-home mr-1"></i>返回首页</button>
+            <button onclick="logout()" class="hover:text-gray-200"><i class="fa-solid fa-right-from-bracket mr-1"></i>退出登录</button>
+        </div>
+    </div>
+</nav>
+
+<!-- 主体内容 -->
+<div class="max-w-7xl mx-auto px-6 py-8">
+    <!-- 顶部操作栏 -->
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-bold">商品列表</h2>
+        <button onclick="openAddModal()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+            <i class="fa-solid fa-plus mr-1"></i>新增商品
+        </button>
+    </div>
+
+    <!-- 商品列表 -->
+    <div class="bg-white rounded-lg shadow p-6">
+        <table class="w-full text-left">
+            <thead>
+            <tr class="border-b">
+                <th class="py-3 px-4">ID</th>
+                <th class="py-3 px-4">商品名称</th>
+                <th class="py-3 px-4">价格（元）</th>
+                <th class="py-3 px-4">操作</th>
+            </tr>
+            </thead>
+            <tbody id="goodsTable">
+            <!-- 数据动态渲染 -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div id="goodsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-lg p-8 w-full max-w-md">
+        <h3 id="modalTitle" class="text-xl font-bold mb-4">新增商品</h3>
+        <input type="hidden" id="goodsId">
+        <div class="mb-4">
+            <label class="block mb-2">商品名称</label>
+            <input id="goodsName" class="w-full px-3 py-2 border rounded" placeholder="请输入商品名称">
+        </div>
+        <div class="mb-6">
+            <label class="block mb-2">商品价格</label>
+            <input id="goodsPrice" type="number" step="0.01" class="w-full px-3 py-2 border rounded" placeholder="请输入商品价格">
+        </div>
+        <div class="flex justify-end gap-3">
+            <button onclick="closeModal()" class="bg-gray-500 text-white px-4 py-2 rounded">取消</button>
+            <button onclick="saveGoods()" class="bg-blue-600 text-white px-4 py-2 rounded">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let goodsList = [];
+    // 页面加载校验登录+加载数据
+    window.onload = async () => {
+        await checkLogin();
+        await getGoodsList();
+    };
+
+    // 登录校验
+    async function checkLogin() {
+        try {
+            const res = await fetch('http://127.0.0.1:8080/merchantAdmin/currentUser', {
+                method: 'GET', credentials: 'include'
+            });
+            const data = await res.json();
+            if (data.code !== 200) {
+                alert('请先登录');
+                window.location.href = 'login.html';
+            }
+        } catch (e) {
+            alert('网络异常');
+            window.location.href = 'login.html';
+        }
+    }
+
+    // 获取商品列表
+    async function getGoodsList() {
+        const res = await fetch('http://127.0.0.1:8080/merchant/goods/list', {
+            method: 'GET', credentials: 'include'
+        });
+        const data = await res.json();
+        if (data.code !== 200) {
+            alert(data.msg);
+            return;
+        }
+        goodsList = data.data;
+        renderTable();
+    }
+
+    // 渲染表格
+    function renderTable() {
+        const tbody = document.getElementById('goodsTable');
+        tbody.innerHTML = goodsList.map(item => `
+            <tr class="border-b">
+                <td class="py-3 px-4">${item.id}</td>
+                <td class="py-3 px-4">${item.goodsName}</td>
+                <td class="py-3 px-4">${item.price.toFixed(2)}</td>
+                <td class="py-3 px-4">
+                    <button onclick="editGoods(${item.id})" class="text-blue-600 mr-3">编辑</button>
+                    <button onclick="deleteGoods(${item.id})" class="text-red-600">删除</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // 打开新增弹窗
+    function openAddModal() {
+        document.getElementById('modalTitle').innerText = '新增商品';
+        document.getElementById('goodsId').value = '';
+        document.getElementById('goodsName').value = '';
+        document.getElementById('goodsPrice').value = '';
+        document.getElementById('goodsModal').classList.remove('hidden');
+    }
+
+    // 编辑商品
+    function editGoods(id) {
+        const goods = goodsList.find(item => item.id === id);
+        document.getElementById('modalTitle').innerText = '编辑商品';
+        document.getElementById('goodsId').value = goods.id;
+        document.getElementById('goodsName').value = goods.goodsName;
+        document.getElementById('goodsPrice').value = goods.price;
+        document.getElementById('goodsModal').classList.remove('hidden');
+    }
+
+    // 保存商品（新增/修改）
+    async function saveGoods() {
+        const id = document.getElementById('goodsId').value;
+        const goodsName = document.getElementById('goodsName').value.trim();
+        const price = document.getElementById('goodsPrice').value.trim();
+
+        if (!goodsName || !price || price <= 0) {
+            alert('请填写合法的商品信息');
+            return;
+        }
+
+        const params = new URLSearchParams();
+        if (id) params.append('id', id);
+        params.append('goodsName', goodsName);
+        params.append('price', price);
+
+        const url = id ? '/merchant/goods/update' : '/merchant/goods/add';
+        const res = await fetch(`http://127.0.0.1:8080${url}`, {
+            method: 'POST',
+            credentials: 'include',
+            body: params
+        });
+        const data = await res.json();
+        alert(data.msg);
+        if (data.code === 200) {
+            closeModal();
+            getGoodsList();
+        }
+    }
+
+    // 删除商品
+    async function deleteGoods(id) {
+        if (!confirm('确定删除该商品吗？')) return;
+        const res = await fetch(`http://127.0.0.1:8080/merchant/goods/delete/${id}`, {
+            method: 'DELETE', credentials: 'include'
+        });
+        const data = await res.json();
+        alert(data.msg);
+        getGoodsList();
+    }
+
+    // 关闭弹窗
+    function closeModal() {
+        document.getElementById('goodsModal').classList.add('hidden');
+    }
+
+    // 页面跳转
+    function goTo(url) {
+        window.location.href = url;
+    }
+
+    // 退出登录
+    async function logout() {
+        await fetch('http://127.0.0.1:8080/merchantAdmin/logout', { credentials: 'include' });
+        alert('退出成功');
+        window.location.href = 'login.html';
+    }
+</script>
+</body>
+</html>
